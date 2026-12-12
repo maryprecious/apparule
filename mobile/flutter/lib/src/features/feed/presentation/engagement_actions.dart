@@ -90,6 +90,18 @@ class EngagementActions extends _$EngagementActions {
     return post;
   }
 
+  /// F3-2 (#374) author post deletion — removes the post on the server and
+  /// invalidates feed, explore, profile, and post detail so it disappears
+  /// from every mounted surface immediately.
+  Future<void> deletePost(String postId) async {
+    await ref.read(postRepositoryProvider).deletePost(postId);
+    ref
+      ..invalidate(homeFeedViewModelProvider)
+      ..invalidate(exploreViewModelProvider)
+      ..invalidate(profileViewModelProvider)
+      ..invalidate(postDetailViewModelProvider(postId));
+  }
+
   void _fanOut(String postId) {
     ref
       ..invalidate(homeFeedViewModelProvider)

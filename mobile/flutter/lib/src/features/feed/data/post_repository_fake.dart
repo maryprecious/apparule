@@ -697,4 +697,25 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     _posts.insert(0, post);
     return _view(post);
   }
+
+  @override
+  Future<void> deletePost(String id) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    final index = _posts.indexWhere((post) => post.id == id);
+    if (index == -1) {
+      throw StateError('Post not found: $id');
+    }
+    if (_posts[index].designer.username != _viewerUsername) {
+      throw StateError('Only the author can delete');
+    }
+    _posts.removeAt(index);
+    _comments.removeWhere((comment) => comment.postId == id);
+    if (_likedPostIds.remove(id)) {
+      await _persist((p) => p.writeFakeLikedPostIds(_likedPostIds.toList()));
+    }
+    if (_savedPostIds.remove(id)) {
+      await _persist((p) => p.writeFakeSavedPostIds(_savedPostIds.toList()));
+    }
+  }
 }

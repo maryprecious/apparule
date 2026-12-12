@@ -277,12 +277,15 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                             ),
                           ),
                         // Composer pinned above the keyboard (MI-18).
+                        // Scaffold already resizes its body for viewInsets;
+                        // adding viewInsets.bottom again doubles the inset
+                        // and overflows when the keyboard is open.
                         Container(
-                          padding: EdgeInsets.only(
+                          padding: const EdgeInsets.only(
                             left: 16,
                             right: 8,
                             top: 8,
-                            bottom: 8 + MediaQuery.viewInsetsOf(context).bottom,
+                            bottom: 8,
                           ),
                           decoration: BoxDecoration(
                             border: Border(

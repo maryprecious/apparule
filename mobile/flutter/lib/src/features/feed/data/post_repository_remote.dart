@@ -134,7 +134,8 @@ class PostRepositoryRemote implements PostRepository {
         );
         final dData = dResponse.data;
         if (dData != null) {
-          final dItems = dData['items'] as List<dynamic>? ??
+          final dItems =
+              dData['items'] as List<dynamic>? ??
               (dData is List ? dData as List<dynamic> : const <dynamic>[]);
           designers = dItems
               .whereType<Map<String, dynamic>>()
@@ -255,10 +256,7 @@ class PostRepositoryRemote implements PostRepository {
     final data = response.data;
     if (data == null) return const <PostComment>[];
     final items = data['items'] as List<dynamic>? ?? const <dynamic>[];
-    return items
-        .whereType<Map<String, dynamic>>()
-        .map(_parseComment)
-        .toList();
+    return items.whereType<Map<String, dynamic>>().map(_parseComment).toList();
   }
 
   @override
@@ -345,10 +343,7 @@ class PostRepositoryRemote implements PostRepository {
       final data = response.data;
       if (data == null) return const <Post>[];
       final items = data['items'] as List<dynamic>? ?? const <dynamic>[];
-      return items
-          .whereType<Map<String, dynamic>>()
-          .map(_parsePost)
-          .toList();
+      return items.whereType<Map<String, dynamic>>().map(_parsePost).toList();
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) return const <Post>[];
       rethrow;
@@ -362,10 +357,7 @@ class PostRepositoryRemote implements PostRepository {
       final data = response.data;
       if (data == null) return const <Post>[];
       final items = data['items'] as List<dynamic>? ?? const <dynamic>[];
-      return items
-          .whereType<Map<String, dynamic>>()
-          .map(_parsePost)
-          .toList();
+      return items.whereType<Map<String, dynamic>>().map(_parsePost).toList();
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) return const <Post>[];
       rethrow;
@@ -379,10 +371,7 @@ class PostRepositoryRemote implements PostRepository {
       final data = response.data;
       if (data == null) return const <Post>[];
       final items = data['items'] as List<dynamic>? ?? const <dynamic>[];
-      return items
-          .whereType<Map<String, dynamic>>()
-          .map(_parsePost)
-          .toList();
+      return items.whereType<Map<String, dynamic>>().map(_parsePost).toList();
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) return const <Post>[];
       rethrow;
@@ -472,8 +461,7 @@ class PostRepositoryRemote implements PostRepository {
     final payload = <String, dynamic>{
       'caption': caption,
       'media': processedMedia,
-      if (snapshotSessionId != null)
-        'snapshot_session_id': snapshotSessionId,
+      if (snapshotSessionId != null) 'snapshot_session_id': snapshotSessionId,
     };
 
     final response = await dio.post<Map<String, dynamic>>(
@@ -486,6 +474,11 @@ class PostRepositoryRemote implements PostRepository {
       throw StateError('Failed to create post');
     }
     return _parsePost(data);
+  }
+
+  @override
+  Future<void> deletePost(String id) async {
+    await dio.delete<void>('/api/v1/posts/$id');
   }
 
   bool _isLocalFile(String url) {
@@ -572,8 +565,8 @@ class PostRepositoryRemote implements PostRepository {
   }
 
   Post _parsePost(Map<String, dynamic> json) {
-    final designerJson = json['designer'] as Map<String, dynamic>? ??
-        const <String, dynamic>{};
+    final designerJson =
+        json['designer'] as Map<String, dynamic>? ?? const <String, dynamic>{};
     final mediaJson = json['media'] as List<dynamic>? ?? const <dynamic>[];
 
     final media = mediaJson
@@ -623,8 +616,8 @@ class PostRepositoryRemote implements PostRepository {
   }
 
   PostComment _parseComment(Map<String, dynamic> json) {
-    final authorJson = json['author'] as Map<String, dynamic>? ??
-        const <String, dynamic>{};
+    final authorJson =
+        json['author'] as Map<String, dynamic>? ?? const <String, dynamic>{};
     final createdAtRaw = json['created_at'] as String?;
     final createdAt = createdAtRaw != null
         ? DateTime.tryParse(createdAtRaw) ?? _now()
@@ -652,7 +645,8 @@ class PostRepositoryRemote implements PostRepository {
       DesignerSummary(
         username: (json['username'] as String?) ?? '',
         displayName: (json['display_name'] as String?) ?? '',
-        locality: (json['locality'] as String?) ??
+        locality:
+            (json['locality'] as String?) ??
             ((json['location'] is Map)
                 ? (json['location'] as Map)['city'] as String? ?? ''
                 : ''),
@@ -681,7 +675,8 @@ class PostRepositoryRemote implements PostRepository {
         displayName: (d['display_name'] as String?) ?? username,
         avatarUrl: d['avatar_url'] as String?,
         bio: d['bio'] as String?,
-        locality: (d['locality'] as String?) ??
+        locality:
+            (d['locality'] as String?) ??
             ((d['location'] is Map)
                 ? (d['location'] as Map)['city'] as String?
                 : null),
@@ -712,7 +707,8 @@ class PostRepositoryRemote implements PostRepository {
       displayName: (json['display_name'] as String?) ?? username,
       avatarUrl: json['avatar_url'] as String?,
       bio: json['bio'] as String?,
-      locality: (json['locality'] as String?) ??
+      locality:
+          (json['locality'] as String?) ??
           ((json['location'] is Map)
               ? (json['location'] as Map)['city'] as String?
               : null),

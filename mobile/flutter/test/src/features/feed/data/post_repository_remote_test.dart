@@ -72,54 +72,57 @@ void main() {
       expect(post.saved, isFalse);
     });
 
-    test('storyRail derives entries from feed and marks unseen/fresh',
-        () async {
-      adapter.onGet('/api/v1/feed', (options) {
-        return ResponseBody.fromString(
-          jsonEncode(<String, dynamic>{
-            'items': <dynamic>[
-              <String, dynamic>{
-                'id': 'post-fresh',
-                'designer': <String, dynamic>{
-                  'id': 'des-1',
-                  'username': 'amara.designs',
-                  'display_name': 'Amara',
+    test(
+      'storyRail derives entries from feed and marks unseen/fresh',
+      () async {
+        adapter.onGet('/api/v1/feed', (options) {
+          return ResponseBody.fromString(
+            jsonEncode(<String, dynamic>{
+              'items': <dynamic>[
+                <String, dynamic>{
+                  'id': 'post-fresh',
+                  'designer': <String, dynamic>{
+                    'id': 'des-1',
+                    'username': 'amara.designs',
+                    'display_name': 'Amara',
+                  },
+                  'caption': 'Fresh post',
+                  'created_at': '2026-07-20T11:00:00Z', // 1 hour ago
                 },
-                'caption': 'Fresh post',
-                'created_at': '2026-07-20T11:00:00Z', // 1 hour ago
-              },
-              <String, dynamic>{
-                'id': 'post-old',
-                'designer': <String, dynamic>{
-                  'id': 'des-2',
-                  'username': 'bisi.tailor',
-                  'display_name': 'Bisi',
+                <String, dynamic>{
+                  'id': 'post-old',
+                  'designer': <String, dynamic>{
+                    'id': 'des-2',
+                    'username': 'bisi.tailor',
+                    'display_name': 'Bisi',
+                  },
+                  'caption': 'Old post',
+                  'created_at': '2026-07-15T10:00:00Z', // 5 days ago
                 },
-                'caption': 'Old post',
-                'created_at': '2026-07-15T10:00:00Z', // 5 days ago
-              },
-            ],
-          }),
-          200,
-          headers: <String, List<String>>{
-            Headers.contentTypeHeader: <String>[Headers.jsonContentType],
-          },
+              ],
+            }),
+            200,
+            headers: <String, List<String>>{
+              Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+            },
+          );
+        });
+
+        final rail = await repository.storyRail();
+        expect(rail, hasLength(2));
+        final amara = rail.firstWhere((r) => r.username == 'amara.designs');
+        final bisi = rail.firstWhere((r) => r.username == 'bisi.tailor');
+        expect(amara.unseen, isTrue);
+        expect(bisi.unseen, isFalse);
+
+        await repository.markStorySeen('amara.designs');
+        final updatedRail = await repository.storyRail();
+        final amaraAfter = updatedRail.firstWhere(
+          (r) => r.username == 'amara.designs',
         );
-      });
-
-      final rail = await repository.storyRail();
-      expect(rail, hasLength(2));
-      final amara = rail.firstWhere((r) => r.username == 'amara.designs');
-      final bisi = rail.firstWhere((r) => r.username == 'bisi.tailor');
-      expect(amara.unseen, isTrue);
-      expect(bisi.unseen, isFalse);
-
-      await repository.markStorySeen('amara.designs');
-      final updatedRail = await repository.storyRail();
-      final amaraAfter =
-          updatedRail.firstWhere((r) => r.username == 'amara.designs');
-      expect(amaraAfter.unseen, isFalse);
-    });
+        expect(amaraAfter.unseen, isFalse);
+      },
+    );
   });
 
   group('explore and post detail', () {
@@ -612,82 +615,95 @@ void main() {
       expect(created.snapshotSessionId, 'sess-123');
     });
 
-    test('createPost with local files reserves ticket, uploads, and polls',
-        () async {
-      final tempDir = await Directory.systemTemp.createTemp('post_test_');
-      final tempFile = File('${tempDir.path}/outfit.jpg');
-      await tempFile.writeAsBytes(Uint8List.fromList(<int>[1, 2, 3]));
+    test(
+      'createPost with local files reserves ticket, uploads, and polls',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp('post_test_');
+        final tempFile = File('${tempDir.path}/outfit.jpg');
+        await tempFile.writeAsBytes(Uint8List.fromList(<int>[1, 2, 3]));
 
-      try {
-        adapter.onPost('/api/v1/media/tickets', (options) {
-          final data = options.data as Map<String, dynamic>;
-          expect(data['count'], 1);
-          return ResponseBody.fromString(
-            jsonEncode(<String, dynamic>{
-              'id': 'batch-99',
-              'upload': <String, dynamic>{
-                'url': 'https://api.test/uploads',
-                'ticket': 'ticket-abc',
-              },
-            }),
-            201,
-            headers: <String, List<String>>{
-              Headers.contentTypeHeader: <String>[Headers.jsonContentType],
-            },
-          );
-        });
-
-        adapter.onPost('https://api.test/uploads', (options) {
-          expect(options.headers['Upload-Ticket'], 'ticket-abc');
-          return ResponseBody.fromString('', 200);
-        });
-
-        adapter.onGet('/api/v1/media/batches/batch-99', (options) {
-          return ResponseBody.fromString(
-            jsonEncode(<String, dynamic>{
-              'id': 'batch-99',
-              'status': 'ready',
-              'items': <dynamic>[
-                <String, dynamic>{
-                  'id': 'media-1',
-                  'url': 'https://storage.test/media-1.jpg',
+        try {
+          adapter.onPost('/api/v1/media/tickets', (options) {
+            final data = options.data as Map<String, dynamic>;
+            expect(data['count'], 1);
+            return ResponseBody.fromString(
+              jsonEncode(<String, dynamic>{
+                'id': 'batch-99',
+                'upload': <String, dynamic>{
+                  'url': 'https://api.test/uploads',
+                  'ticket': 'ticket-abc',
                 },
-              ],
-            }),
-            200,
-            headers: <String, List<String>>{
-              Headers.contentTypeHeader: <String>[Headers.jsonContentType],
-            },
-          );
-        });
+              }),
+              201,
+              headers: <String, List<String>>{
+                Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+              },
+            );
+          });
 
-        adapter.onPost('/api/v1/posts', (options) {
-          final data = options.data as Map<String, dynamic>;
-          final media = data['media'] as List<dynamic>;
-          final first = media.first as Map<String, dynamic>;
-          expect(first['url'], 'https://storage.test/media-1.jpg');
-          return ResponseBody.fromString(
-            jsonEncode(<String, dynamic>{
-              'id': 'post-uploaded',
-              'caption': 'With local photo',
-            }),
-            201,
-            headers: <String, List<String>>{
-              Headers.contentTypeHeader: <String>[Headers.jsonContentType],
-            },
-          );
-        });
+          adapter.onPost('https://api.test/uploads', (options) {
+            expect(options.headers['Upload-Ticket'], 'ticket-abc');
+            return ResponseBody.fromString('', 200);
+          });
 
-        final post = await repository.createPost(
-          caption: 'With local photo',
-          media: <PostMedia>[
-            PostMedia(url: tempFile.path, altText: 'Local photo'),
-          ],
-        );
-        expect(post.id, 'post-uploaded');
-      } finally {
-        await tempDir.delete(recursive: true);
-      }
+          adapter.onGet('/api/v1/media/batches/batch-99', (options) {
+            return ResponseBody.fromString(
+              jsonEncode(<String, dynamic>{
+                'id': 'batch-99',
+                'status': 'ready',
+                'items': <dynamic>[
+                  <String, dynamic>{
+                    'id': 'media-1',
+                    'url': 'https://storage.test/media-1.jpg',
+                  },
+                ],
+              }),
+              200,
+              headers: <String, List<String>>{
+                Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+              },
+            );
+          });
+
+          adapter.onPost('/api/v1/posts', (options) {
+            final data = options.data as Map<String, dynamic>;
+            final media = data['media'] as List<dynamic>;
+            final first = media.first as Map<String, dynamic>;
+            expect(first['url'], 'https://storage.test/media-1.jpg');
+            return ResponseBody.fromString(
+              jsonEncode(<String, dynamic>{
+                'id': 'post-uploaded',
+                'caption': 'With local photo',
+              }),
+              201,
+              headers: <String, List<String>>{
+                Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+              },
+            );
+          });
+
+          final post = await repository.createPost(
+            caption: 'With local photo',
+            media: <PostMedia>[
+              PostMedia(url: tempFile.path, altText: 'Local photo'),
+            ],
+          );
+          expect(post.id, 'post-uploaded');
+        } finally {
+          await tempDir.delete(recursive: true);
+        }
+      },
+    );
+
+    test('deletePost sends DELETE /api/v1/posts/{id}', () async {
+      var called = false;
+      adapter.onDelete('/api/v1/posts/post-del-1', (options) {
+        called = true;
+        return ResponseBody.fromString('', 204);
+      });
+
+      await repository.deletePost('post-del-1');
+      expect(called, isTrue);
     });
   });
 }

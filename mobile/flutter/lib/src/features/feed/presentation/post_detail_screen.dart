@@ -125,7 +125,19 @@ class _PostDetailBody extends ConsumerWidget {
                   onShare: () =>
                       unawaited(sharePostLink(context, ref, post.id)),
                   onOverflow: () => unawaited(
-                    showPostOptionsSheet(context, postId: post.id),
+                    showPostOptionsSheet(
+                      context,
+                      postId: post.id,
+                      authorUsername: post.designer.username,
+                      onDeleted: () {
+                        if (!context.mounted) return;
+                        if (context.canPop()) {
+                          context.pop();
+                        } else {
+                          const HomeRoute().go(context);
+                        }
+                      },
+                    ),
                   ),
                   onProfileTap: () => PublicProfileRoute(
                     username: post.designer.username,

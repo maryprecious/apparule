@@ -104,6 +104,12 @@ abstract class PostRepository {
     required List<PostMedia> media,
     String? snapshotSessionId,
   });
+
+  /// F3-2 (#374): deletes a post authored by the signed-in designer
+  /// (`DELETE /api/v1/posts/{id}`). Removes it from feed, explore, and
+  /// profile; open requests retain their frozen snapshot and follow the
+  /// documented `post_unavailable` path.
+  Future<void> deletePost(String id);
 }
 
 /// Overridden per entrypoint (di.dart) — no default implementation exists

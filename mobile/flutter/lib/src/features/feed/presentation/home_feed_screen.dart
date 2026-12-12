@@ -393,8 +393,13 @@ class _FeedPostCard extends ConsumerWidget {
       ),
       onComment: () => PostCommentsRoute(id: post.id).push<void>(context),
       onShare: () => unawaited(sharePostLink(context, ref, post.id)),
-      onOverflow: () =>
-          unawaited(showPostOptionsSheet(context, postId: post.id)),
+      onOverflow: () => unawaited(
+        showPostOptionsSheet(
+          context,
+          postId: post.id,
+          authorUsername: post.designer.username,
+        ),
+      ),
       onRequest: () => RequestRoute(postId: post.id).push<void>(context),
       onProfileTap: () => PublicProfileRoute(
         username: post.designer.username,

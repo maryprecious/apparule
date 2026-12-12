@@ -239,5 +239,37 @@ void main() {
       );
       expect(repository.failNext, isNull);
     });
+
+    test('one delete — removes the post from feed, explore, and own profile '
+        'and invalidates every surface (F3-2 / #374)', () async {
+      final created = await container
+          .read(engagementActionsProvider.notifier)
+          .createPost(caption: 'Delete me', media: media);
+
+      await container.read(homeFeedViewModelProvider.future);
+      await container.read(exploreViewModelProvider().future);
+      await container.read(profileViewModelProvider.future);
+      feedRebuilds = 0;
+      exploreRebuilds = 0;
+      profileRebuilds = 0;
+
+      await container
+          .read(engagementActionsProvider.notifier)
+          .deletePost(created.id);
+
+      final feed = await container.read(homeFeedViewModelProvider.future);
+      final explore = await container.read(exploreViewModelProvider().future);
+      final profile = await container.read(profileViewModelProvider.future);
+
+      expect(feed.posts.map((p) => p.id), isNot(contains(created.id)));
+      expect(explore.posts.map((p) => p.id), isNot(contains(created.id)));
+      expect(
+        profile?.gridPosts.map((p) => p.id),
+        isNot(contains(created.id)),
+      );
+      expect(feedRebuilds, greaterThanOrEqualTo(1));
+      expect(exploreRebuilds, greaterThanOrEqualTo(1));
+      expect(profileRebuilds, greaterThanOrEqualTo(1));
+    });
   });
 }

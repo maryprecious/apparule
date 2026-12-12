@@ -3,31 +3,55 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/report_reason.dart';
+import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
+import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+final FutureProvider<String?> _viewerUsernameProvider =
+    FutureProvider.autoDispose<String?>((ref) async {
+      final session = ref.watch(authSessionProvider).value;
+      if (session == null) return null;
+      final profile = await ref.watch(profileRepositoryProvider).me();
+      return profile?.username;
+    });
+
 /// The PostCard ⋯ overflow sheet (design.md §3 Popover/MenuItem context
 /// "PostCard ⋯ overflow (report/share)"; web sibling `PostOptionsSheet`):
 /// copy link (the MI-9 copy target — the ActionRow share button owns the
-/// native sheet) and the SOC-009 report flow behind it.
+/// native sheet), author-only post deletion (F3-2 / #374), and the SOC-009
+/// report flow behind it.
 Future<void> showPostOptionsSheet(
   BuildContext context, {
   required String postId,
+  String? authorUsername,
+  bool? isAuthor,
+  VoidCallback? onDeleted,
 }) async {
   final l10n = context.l10n;
   final action = await Sheet.show<_PostOption>(
     context,
     title: l10n.postOptionsTitle,
-    child: const _OptionsMenu(),
+    child: _OptionsMenu(authorUsername: authorUsername, isAuthor: isAuthor),
   );
   if (!context.mounted) return;
   switch (action) {
     case _PostOption.copyLink:
       await _copyPermalink(context, postId);
+    case _PostOption.delete:
+      final deleted = await Sheet.show<bool>(
+        context,
+        title: l10n.deletePostTitle,
+        child: _DeletePostConfirm(postId: postId),
+      );
+      if ((deleted ?? false) && context.mounted) {
+        onDeleted?.call();
+      }
     case _PostOption.report:
       await Sheet.show<void>(
         context,
@@ -49,14 +73,26 @@ Future<void> _copyPermalink(BuildContext context, String postId) async {
   messenger.showSnackBar(SnackBar(content: Text(copied)));
 }
 
-enum _PostOption { copyLink, report }
+enum _PostOption { copyLink, delete, report }
 
-class _OptionsMenu extends StatelessWidget {
-  const _OptionsMenu();
+class _OptionsMenu extends ConsumerWidget {
+  const _OptionsMenu({this.authorUsername, this.isAuthor});
+
+  final String? authorUsername;
+  final bool? isAuthor;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final viewerUsername = isAuthor == null && authorUsername != null
+        ? ref.watch(_viewerUsernameProvider).value
+        : null;
+    final canDelete =
+        isAuthor ??
+        (authorUsername != null &&
+            viewerUsername != null &&
+            viewerUsername == authorUsername);
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -65,11 +101,91 @@ class _OptionsMenu extends StatelessWidget {
           icon: LucideIcons.copy,
           onTap: () => Navigator.of(context).pop(_PostOption.copyLink),
         ),
-        _MenuRow(
-          label: l10n.postOptionsReport,
-          icon: LucideIcons.flag,
-          destructive: true,
-          onTap: () => Navigator.of(context).pop(_PostOption.report),
+        if (canDelete)
+          _MenuRow(
+            label: l10n.postOptionsDelete,
+            icon: LucideIcons.trash2,
+            destructive: true,
+            onTap: () => Navigator.of(context).pop(_PostOption.delete),
+          )
+        else
+          _MenuRow(
+            label: l10n.postOptionsReport,
+            icon: LucideIcons.flag,
+            destructive: true,
+            onTap: () => Navigator.of(context).pop(_PostOption.report),
+          ),
+      ],
+    );
+  }
+}
+
+/// F3-2 (#374) author delete confirmation sheet — routes through the CLASS 1
+/// `EngagementActions.deletePost` façade inside `runAction` so every surface
+/// re-derives and failures toast cleanly.
+class _DeletePostConfirm extends ConsumerStatefulWidget {
+  const _DeletePostConfirm({required this.postId});
+
+  final String postId;
+
+  @override
+  ConsumerState<_DeletePostConfirm> createState() => _DeletePostConfirmState();
+}
+
+class _DeletePostConfirmState extends ConsumerState<_DeletePostConfirm> {
+  bool _submitting = false;
+
+  Future<void> _confirm() async {
+    if (_submitting) return;
+    final l10n = context.l10n;
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final deletedToast = l10n.deletePostSuccessToast;
+    setState(() => _submitting = true);
+    final ok = await runAction(
+      context,
+      () => ref
+          .read(engagementActionsProvider.notifier)
+          .deletePost(widget.postId),
+      failureText: l10n.deletePostFailedToast,
+    );
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    if (ok) {
+      messenger.showSnackBar(SnackBar(content: Text(deletedToast)));
+      navigator.pop(true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final typography = theme.extension<AppTypography>()!;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          l10n.deletePostBody,
+          style: typography.body14.copyWith(color: colors.text2),
+        ),
+        const SizedBox(height: 16),
+        Button(
+          label: l10n.deletePostConfirm,
+          kind: ButtonKind.destructive,
+          loading: _submitting,
+          expand: true,
+          onPressed: _submitting ? null : _confirm,
+        ),
+        const SizedBox(height: 8),
+        Button(
+          label: l10n.deletePostCancel,
+          kind: ButtonKind.quiet,
+          expand: true,
+          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
         ),
       ],
     );
