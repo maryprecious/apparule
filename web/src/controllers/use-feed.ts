@@ -4,6 +4,7 @@
 // Likes/saves are optimistic everywhere (MI-18): flip first, roll back on
 // failure (the view layer re-toasts with Retry).
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError } from "@/lib/api";
 import type { Post } from "@/models";
 import { feedRepo, type ExploreFilters } from "@/models/repositories/feed-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
@@ -136,9 +137,23 @@ export function useFeed(
         ...s,
         posts: togglePost(s.posts, id, () => fresh),
       }));
-    } catch {
-      // keep the rendered item; the next reload converges it
+    } catch (e: unknown) {
+      if (e instanceof ApiError && e.status === 404) {
+        setState((s) => ({
+          ...s,
+          posts: s.posts.filter((p) => p.id !== id),
+        }));
+      }
+      // keep the rendered item on transient errors; next reload converges it
     }
+  }, []);
+
+  /** Remove a deleted post from the rendered feed/explore list (F3-2 / #373). */
+  const removePost = useCallback((id: string) => {
+    setState((s) => ({
+      ...s,
+      posts: s.posts.filter((p) => p.id !== id),
+    }));
   }, []);
 
   /** Optimistic like toggle (MI-1/MI-2 + MI-18 rollback). */
@@ -186,5 +201,13 @@ export function useFeed(
     }
   }, []);
 
-  return { ...state, reload, loadMore, syncPost, toggleLike, toggleSave };
+  return {
+    ...state,
+    reload,
+    loadMore,
+    syncPost,
+    removePost,
+    toggleLike,
+    toggleSave,
+  };
 }

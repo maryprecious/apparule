@@ -287,6 +287,10 @@ export function ExploreView() {
         onOpenChange={(open) => {
           if (!open) setOptionsPost(null);
         }}
+        onDeleted={(id) => {
+          explore.removePost(id);
+          if (openPostId === id) setOpenPostId(null);
+        }}
       />
       <UnfollowConfirmSheet
         target={unfollowTarget}

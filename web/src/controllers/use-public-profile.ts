@@ -4,6 +4,7 @@
 // user), posts/saved grids, follow morph (MI-7 — optimistic), and the
 // followers/following sheets (lazy-loaded UserRow lists).
 import { useCallback, useEffect, useState } from "react";
+import { ApiError } from "@/lib/api";
 import type { Post, PublicProfile, UserSummary } from "@/models";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
@@ -80,6 +81,28 @@ export function usePublicProfile(username: string) {
    * (PR #103 review; same seam as useFeed.syncPost). Saved membership can
    * flip in the modal, so the self-only saved grid refreshes wholesale.
    */
+  /** Remove a deleted post from profile & saved grids and tick posts_count (F3-2 / #373). */
+  const removePost = useCallback((id: string) => {
+    setPosts((prev) => {
+      const existed = prev.some((p) => p.id === id);
+      if (existed) {
+        setProfile((curr) =>
+          curr && curr.kind === "designer"
+            ? {
+                ...curr,
+                designer: {
+                  ...curr.designer,
+                  posts_count: Math.max(0, curr.designer.posts_count - 1),
+                },
+              }
+            : curr,
+        );
+      }
+      return prev.filter((p) => p.id !== id);
+    });
+    setSaved((prev) => prev.filter((p) => p.id !== id));
+  }, []);
+
   const syncPost = useCallback(
     async (id: string) => {
       try {
@@ -88,11 +111,14 @@ export function usePublicProfile(username: string) {
         if (profile?.viewer_is_self) {
           await reloadSaved();
         }
-      } catch {
-        // keep the rendered tiles; the next load converges them
+      } catch (e: unknown) {
+        if (e instanceof ApiError && e.status === 404) {
+          removePost(id);
+        }
+        // keep the rendered tiles on transient errors; next load converges them
       }
     },
-    [profile, reloadSaved],
+    [profile, reloadSaved, removePost],
   );
 
   return {
@@ -104,6 +130,7 @@ export function usePublicProfile(username: string) {
     toggleFollow,
     reloadSaved,
     syncPost,
+    removePost,
   };
 }
 

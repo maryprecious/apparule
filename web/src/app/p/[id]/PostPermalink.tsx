@@ -61,6 +61,7 @@ export function PostPermalink({ postId }: { postId: string }) {
         onOpenChange={(open) => {
           if (!open) setOptionsPost(null);
         }}
+        onDeleted={() => router.replace("/dashboard")}
       />
     </ToastProvider>
   );

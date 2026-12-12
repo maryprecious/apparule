@@ -311,6 +311,10 @@ export function FeedView() {
           if (!open) setOptionsPost(null);
         }}
         onCopied={flash}
+        onDeleted={(id) => {
+          feed.removePost(id);
+          if (openPostId === id) setOpenPostId(null);
+        }}
       />
       <UnfollowConfirmSheet
         target={unfollowTarget}

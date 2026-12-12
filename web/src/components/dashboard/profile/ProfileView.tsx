@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Tabs } from "@/components/ui/Tabs";
 import { UserRow } from "@/components/ui/UserRow";
 import { PostDetailView } from "../post/PostDetailView";
+import { PostOptionsSheet } from "../feed/PostOptionsSheet";
 import { RequestStepperSheet } from "../feed/RequestStepperSheet";
 import {
   UnfollowConfirmSheet,
@@ -103,8 +104,16 @@ function FollowListSheet({
 export function ProfileView({ username }: { username: string }) {
   const { account } = useAuth();
   const router = useRouter();
-  const { profile, posts, saved, loading, error, toggleFollow, syncPost } =
-    usePublicProfile(username);
+  const {
+    profile,
+    posts,
+    saved,
+    loading,
+    error,
+    toggleFollow,
+    syncPost,
+    removePost,
+  } = usePublicProfile(username);
   const { showToast } = useToasts();
   const [tab, setTab] = useState<"first" | "second">("first");
   const [listSheet, setListSheet] = useState<null | "followers" | "following">(
@@ -112,6 +121,7 @@ export function ProfileView({ username }: { username: string }) {
   );
   const [openPostId, setOpenPostId] = useState<string | null>(null);
   const [requestPost, setRequestPost] = useState<Post | null>(null);
+  const [optionsPost, setOptionsPost] = useState<Post | null>(null);
   const [unfollowTarget, setUnfollowTarget] = useState<UnfollowTarget | null>(
     null,
   );
@@ -220,6 +230,7 @@ export function ProfileView({ username }: { username: string }) {
             <PostDetailView
               postId={openPostId}
               onRequest={(post) => setRequestPost(post)}
+              onOverflow={(post) => setOptionsPost(post)}
             />
           ) : null}
         </Sheet>
@@ -227,6 +238,16 @@ export function ProfileView({ username }: { username: string }) {
           post={requestPost}
           onOpenChange={(open) => {
             if (!open) setRequestPost(null);
+          }}
+        />
+        <PostOptionsSheet
+          post={optionsPost}
+          onOpenChange={(open) => {
+            if (!open) setOptionsPost(null);
+          }}
+          onDeleted={(id) => {
+            removePost(id);
+            if (openPostId === id) setOpenPostId(null);
           }}
         />
       </div>
@@ -426,6 +447,7 @@ export function ProfileView({ username }: { username: string }) {
           <PostDetailView
             postId={openPostId}
             onRequest={(post) => setRequestPost(post)}
+            onOverflow={(post) => setOptionsPost(post)}
           />
         ) : null}
       </Sheet>
@@ -433,6 +455,16 @@ export function ProfileView({ username }: { username: string }) {
         post={requestPost}
         onOpenChange={(open) => {
           if (!open) setRequestPost(null);
+        }}
+      />
+      <PostOptionsSheet
+        post={optionsPost}
+        onOpenChange={(open) => {
+          if (!open) setOptionsPost(null);
+        }}
+        onDeleted={(id) => {
+          removePost(id);
+          if (openPostId === id) setOpenPostId(null);
         }}
       />
       <UnfollowConfirmSheet
